@@ -1,5 +1,9 @@
 name: test
-on: [push, pull_request]
+# Branches only: a release tag points at a commit main has already tested.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
