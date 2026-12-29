@@ -5,6 +5,7 @@
 package cow
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -16,40 +17,11 @@ import (
 
 var version string
 
-const usage = `usage: git cow <command>
-
-  add <branch>        Create a worktree for a new or existing branch
-  add [-b <branch>] <path> [<commit-ish>]
-                      The same, with 'git worktree add' arguments
-                      (start a lone path with ./ ../ or /)
-  list                Show worktrees and whether the base layer is current
-  rm [-f] <branch|path>
-                      Run its teardown hook, then remove it
-  setup [<branch|path>]
-  teardown [<branch|path>]
-                      Run that hook by hand (default: the current worktree)
-  refresh [--force]   Update the base layer now ('add' does it in the background)
-
-  enable [options]    Enable for this repo and build the base layer worktree
-      --base <cmd>        hook: run once in the base layer (install, build); every
-                          worktree starts with the result
-      --rebuild-on <path> rebuild the base layer only if this file changed
-                          (repeatable; default: whenever --from moves)
-      --setup <cmd>       hook: run in each new worktree (ports, containers)
-      --teardown <cmd>    hook: run in a worktree before it is removed
-      --from <ref>        what the base layer tracks (default: the default branch)
-      --exclude <path>    leave out of new worktrees (repeatable)
-      --allow-copy        make full copies if the disk can't share space
-  disable             Remove the base layer and settings; your worktrees stay
-  clone <url|path> [<name>] [enable options]
-                      Clone into ~/cow/<name>/main and enable it there
-  doctor              Check whether this machine and repo can use it
-  version             Print the version
-
-Linux on ext4 only ('clone' runs init for you):
-  init [--size <n>g]  Create a Btrfs store at ~/cow, mounted at every boot
-  deinit              Permanently delete the store and every repo in it
-`
+// usage is written for agents as much as people, in the shape of an llms.txt:
+// bare 'git cow' is all anyone needs to read to use it.
+//
+//go:embed help.md
+var usage string
 
 // errOut takes every message and hook output. A background refresh points it at
 // its log file.
