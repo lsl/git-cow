@@ -58,6 +58,15 @@ To change one later: `git config cow.setup '<cmd>'` (or `cow.seed`,
   `$((3000 + GIT_COW_SLOT))` is a port of its own
 - `GIT_COW_BRANCH`, `GIT_COW_PATH`, and `GIT_COW_MAIN` (the main checkout)
 
+To give each worktree the main checkout's `.env` with a port of its own:
+
+```sh
+git config cow.setup '(cat "$GIT_COW_MAIN/.env"; echo; echo "PORT=$((3000 + GIT_COW_SLOT))") > .env'
+```
+
+Keep `.env` in `.gitignore`, or the new worktree counts as having uncommitted
+changes.
+
 If setup fails, the worktree is kept; rerun it with `git cow setup <branch>`. If
 teardown fails, nothing is deleted unless you use `rm -f`. Teardown runs for
 `git cow rm`, not for `git worktree remove`.
