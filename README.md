@@ -3,9 +3,19 @@
 Instant, space-efficient git worktrees with dependencies already installed.
 No FUSE and no kernel extensions.
 
-```sh
-brew install OWNER/git-cow/git-cow
+## Install
 
+There's no release yet, so `brew install` doesn't work. Until v0.1.0, run it
+from a clone:
+
+```sh
+git clone https://github.com/lsl/homebrew-git-cow
+export PATH="$PWD/homebrew-git-cow:$PATH"
+```
+
+## Use
+
+```sh
 cd my-repo
 git cow enable --seed 'npm ci' --rerun-on package-lock.json
 git cow add my-feature          # creates ../my-repo-my-feature
