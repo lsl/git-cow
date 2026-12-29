@@ -45,13 +45,8 @@ git cow rm my-feature
 ```md
 ## Worktrees
 
-Use `git cow`, not `git worktree`.
-
-- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. It's cloned from
-  the base layer, so don't reinstall, unless `add` says a file differs from the
-  base layer: then read what the command prints.
-- Work only inside that folder. Never touch `.git/cow/`.
-- Remove: `git cow rm <name>` (not `git worktree remove`, which skips teardown).
+We use `git cow`, a copy-on-write replacement for `git worktree`, instead of
+`git worktree`. Run `git cow` to see the options.
 ```
 
 ## Commands
