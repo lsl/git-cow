@@ -42,6 +42,7 @@ endef
 # Refuses unless main here is main on GitHub, so the release is what this
 # checkout says it is and that commit is already pushed.
 release:
+	@! brew list --formula git-cow >/dev/null 2>&1 || { echo "release: git-cow is installed, which the install test would collide with; brew uninstall git-cow, then run make release again"; exit 1; }
 	@local=$$(git rev-parse --verify -q refs/heads/main) || { echo "release: this checkout has no main branch"; exit 1; }; \
 	remote=$$(git ls-remote $(SOURCE) refs/heads/main | cut -f1); \
 	test -n "$$remote" || { echo "release: $(SOURCE) has no main branch, or can't be reached"; exit 1; }; \
@@ -65,20 +66,16 @@ release-tree-check:
 # release stopped after tagging can be run again.
 release-build: release-tree-check
 	go build -o git-cow .
+	@v=$$(./git-cow version); v=$${v#git-cow }; \
+	tagged=$$(git ls-remote origin "refs/tags/v$$v" | cut -f1); \
+	test -z "$$tagged" || test "$$tagged" = "$$(git rev-parse HEAD)" || { echo "release: v$$v is already released; raise the version in main.go, commit, push, then run make release again"; exit 1; }
 	./test.sh
-	@# The tarball and the install test need a public repo and a Homebrew that
-	@# has no git-cow of its own in the way.
+	@# The tarball needs a public repo.
 	@curl -fsS -o /dev/null $(HOMEPAGE) || { echo "release: $(HOMEPAGE) isn't public, so Homebrew couldn't download the release"; exit 1; }
 	@git ls-remote $(TAP) >/dev/null || { echo "release: can't reach the tap, $(TAP)"; exit 1; }
-	@! brew list --formula git-cow >/dev/null 2>&1 || { echo "release: git-cow is installed, which the install test would collide with; brew uninstall git-cow, then run make release again"; exit 1; }
 	@set -e; v=$$(./git-cow version); v=$${v#git-cow }; \
-	head=$$(git rev-parse HEAD); \
 	tagged=$$(git ls-remote origin "refs/tags/v$$v" | cut -f1); \
-	if [ -z "$$tagged" ]; then \
-		git tag "v$$v"; git push -q origin "v$$v"; \
-	elif [ "$$tagged" != "$$head" ]; then \
-		echo "release: v$$v is already released; raise the version in main.go"; exit 1; \
-	fi; \
+	if [ -z "$$tagged" ]; then git tag "v$$v"; git push -q origin "v$$v"; fi; \
 	url=$(HOMEPAGE)/archive/refs/tags/v$$v.tar.gz; \
 	curl -fsSL --retry 5 --retry-all-errors "$$url" -o "$(RELEASE)/source.tar.gz"; \
 	sha=$$(shasum -a 256 "$(RELEASE)/source.tar.gz" | cut -d' ' -f1); \
@@ -118,3 +115,7 @@ push-formula:
 	git -C "$(TAPDIR)" diff --cached --quiet || git -C "$(TAPDIR)" commit -qm "git-cow v$$new"; \
 	git -C "$(TAPDIR)" push -q -u origin HEAD
 	@echo "Published. Install with: brew install lsl/tap/git-cow"
+	@echo
+	@echo "Before the next release:"
+	@echo "  1. raise the version in main.go, commit and push"
+	@echo "  2. brew uninstall git-cow, if you installed it (the install test would collide with it)"
