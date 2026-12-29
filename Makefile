@@ -109,8 +109,8 @@ push-formula:
 	@$(call remove-clone,$(TAPDIR),$(TAP))
 	git clone -q $(TAP) "$(TAPDIR)"
 	@set -e; \
-	source() { sed -n 's|^  url ".*/archive/\(.*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
-	listed=$$(source "$(TAPDIR)/Formula/git-cow.rb"); new=$$(source "$(FORMULA)"); \
+	pinned() { sed -n 's|^  url ".*/archive/\(.*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
+	listed=$$(pinned "$(TAPDIR)/Formula/git-cow.rb"); new=$$(pinned "$(FORMULA)"); \
 	git rev-parse --verify -q "$$listed^{commit}" >/dev/null || { echo "push-formula: the tap lists $$listed, which isn't in this checkout; fetch it, then run push-formula again"; exit 1; }; \
 	git merge-base --is-ancestor "$$listed" "$$new" || { echo "push-formula: the tap lists $$listed, which $$new doesn't come after"; exit 1; }; \
 	version=$$(sed -n 's|^  version "\(.*\)"$$|\1|p' "$(FORMULA)"); \
