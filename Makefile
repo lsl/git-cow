@@ -102,17 +102,18 @@ install-test:
 # Publishes the formula `make release` install-tested: nothing else does. The
 # commit it installs must come after the one the tap lists, or be it, so a stale
 # release/ can't put an older one over a newer one. That is checked in this
-# checkout, which has the history.
+# checkout, which has the history. The tap's first formula, 0.1.0, named a tag
+# and no commit: anything may replace it.
 push-formula:
 	@test -f "$(FORMULA)" || { echo "push-formula: no install-tested formula in $(RELEASE); run make release"; exit 1; }
 	@test ! -L "$(RELEASE)" || { echo "push-formula: $(RELEASE) is a symlink"; exit 1; }
 	@$(call remove-clone,$(TAPDIR),$(TAP))
 	git clone -q $(TAP) "$(TAPDIR)"
 	@set -e; \
-	pinned() { sed -n 's|^  url ".*/archive/\(.*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
+	pinned() { sed -n 's|^  url ".*/archive/\([0-9a-f]*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
 	listed=$$(pinned "$(TAPDIR)/Formula/git-cow.rb"); new=$$(pinned "$(FORMULA)"); \
-	git rev-parse --verify -q "$$listed^{commit}" >/dev/null || { echo "push-formula: the tap lists $$listed, which isn't in this checkout; fetch it, then run push-formula again"; exit 1; }; \
-	git merge-base --is-ancestor "$$listed" "$$new" || { echo "push-formula: the tap lists $$listed, which $$new doesn't come after"; exit 1; }; \
+	test -z "$$listed" || git rev-parse --verify -q "$$listed^{commit}" >/dev/null || { echo "push-formula: the tap lists $$listed, which isn't in this checkout; fetch it, then run push-formula again"; exit 1; }; \
+	test -z "$$listed" || git merge-base --is-ancestor "$$listed" "$$new" || { echo "push-formula: the tap lists $$listed, which $$new doesn't come after"; exit 1; }; \
 	version=$$(sed -n 's|^  version "\(.*\)"$$|\1|p' "$(FORMULA)"); \
 	cp "$(FORMULA)" "$(TAPDIR)/Formula/git-cow.rb"; \
 	git -C "$(TAPDIR)" add Formula/git-cow.rb; \
