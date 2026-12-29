@@ -18,10 +18,12 @@ export PATH="$PWD/git-cow:$PATH"
 ```sh
 cd my-repo
 git cow enable --seed 'npm ci' --rerun-on package-lock.json
-git cow add my-feature          # creates ../my-repo-my-feature
+git cow add ../worktrees/my-feature   # branch my-feature, in that folder
 git cow list
 git cow rm my-feature
 ```
+
+`git cow add my-feature`, with no path, creates `../my-repo-my-feature`.
 
 `enable` builds a seed worktree in `.git/cow/seed` and runs your seed hook
 there. `add` clones the seed, then lets git rewrite only the files that differ.
