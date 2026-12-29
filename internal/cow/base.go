@@ -267,7 +267,7 @@ func (c *cow) refresh(args []string) (err error) {
 	if _, err := c.cloneTree(c.next); err != nil {
 		return err
 	}
-	if err := git("-C", c.next, "reset", "-q", "--hard"); err != nil {
+	if err := resetClone(c.next); err != nil {
 		return err
 	}
 	if setup {

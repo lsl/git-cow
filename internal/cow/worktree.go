@@ -170,6 +170,14 @@ func (c *cow) add(args []string) (err error) {
 	return nil
 }
 
+// resetClone makes a cloned tree match its HEAD, writing only the files that
+// differ from the base layer. A clone has its original's contents, size and
+// modification time but a new inode and change time, which git by default takes
+// to mean changed: it would write every file again, and none would share space.
+func resetClone(tree string) error {
+	return git("-C", tree, "-c", "core.checkStat=minimal", "-c", "core.trustctime=false", "reset", "-q", "--hard")
+}
+
 // fill turns a worktree with no checkout into a clean clone of the base layer.
 func (c *cow) fill(dst string) (cloned bool, err error) {
 	if cloned, err = c.cloneTree(dst); err != nil {
@@ -189,7 +197,7 @@ func (c *cow) fill(dst string) (cloned bool, err error) {
 			return cloned, err
 		}
 	}
-	if err := git("-C", dst, "reset", "-q", "--hard"); err != nil {
+	if err := resetClone(dst); err != nil {
 		return cloned, err
 	}
 	marker, err := gitPath(dst, "cow-clone")

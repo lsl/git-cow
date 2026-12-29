@@ -201,6 +201,12 @@ if [ -z "$flag" ]; then
   before=$(used); git cow add -b big ../big; after=$(used)
   echo "# cloning a 200 MB file used $((after - before)) KB"
   is "clone shares disk space" "$([ $((after - before)) -lt 100000 ] && echo yes || echo no)" yes
+  # Tracked files too: git must not write them again after the clone.
+  dd if=/dev/urandom of=big-tracked bs=1048576 count=200 2>/dev/null
+  git add big-tracked; git commit -qm big; git cow refresh >/dev/null 2>&1
+  before=$(used); git cow add -b big-tracked ../big-tracked; after=$(used)
+  echo "# cloning a 200 MB tracked file used $((after - before)) KB"
+  is "tracked file shares disk space" "$([ $((after - before)) -lt 100000 ] && echo yes || echo no)" yes
 fi
 
 git cow disable
