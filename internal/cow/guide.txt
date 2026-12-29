@@ -1,0 +1,115 @@
+DESCRIPTION
+
+  git cow is a replacement for git worktree whose new worktrees are
+  copy-on-write clones, so they start with dependencies already installed.
+
+  It keeps one ready-to-use worktree per repository, the "base layer", in
+  .git/cow/base. 'git cow add' clones it: tracked files at the commit you asked
+  for, plus the ignored files built in the base layer, such as node_modules.
+  Clones share disk space until a file is changed.
+
+  Ignored files come from the base layer, never from your main checkout: a .env
+  there isn't in a new worktree unless a hook puts it there.
+
+EVERYDAY USE
+
+  git cow add ../worktrees/my-feature   new branch my-feature at that path
+  git cow list
+  git cow rm my-feature                 by branch or path
+
+  - Don't reinstall or rebuild after 'add'. If 'add' says a file differs from
+    the base layer, it names the command that updates the worktree.
+  - Remove with 'git cow rm', not 'git worktree remove', which skips teardown.
+  - Leave .git/cow/ alone.
+  - 'add' in a repository that isn't enabled enables it first, with no hooks.
+
+USING IT WELL
+
+  - One task, one worktree. A worktree is cheap: make one for each agent, each
+    attempt at a problem or each branch to review, and several at once are fine.
+  - Start working straight away. Dependencies and build output are there, so
+    run the tests first to see where you start from.
+  - Stay in your worktree. Other worktrees and the main checkout may be in use.
+  - Commit there. It's one repository: the branch is visible from the main
+    checkout at once, ready to merge or push.
+  - Remove it when the work is merged or dropped. 'rm' keeps the branch and
+    lets teardown stop what setup started.
+  - Fix the hooks, not the worktree. If every new worktree needs the same manual
+    step, that step belongs in --base or --setup.
+
+SETTING UP A REPOSITORY
+
+  'git cow list' says whether it is enabled; git config --get-regexp '^cow\.'
+  shows the hooks. If it isn't enabled, read how the project installs, builds
+  and runs, then pass 'enable' what applies:
+
+  --base        What is slow and the same for every worktree: installing
+                dependencies, generating code, warming build caches, building
+                images.
+  --setup       What differs between worktrees: ports, containers, databases,
+                copying untracked config. Number them with $GIT_COW_SLOT.
+  --teardown    Undoes setup. Slots are reused, so drop what setup made.
+  --rebuild-on  The files --base reads, such as lockfiles and Dockerfiles, so
+                other commits don't rebuild the base layer.
+  --exclude     What can't be moved because it records its own absolute path,
+                such as a Python .venv. Make it again in --setup.
+
+  Then add a throwaway worktree, check the project runs in it, and remove it.
+
+HOOKS
+
+  Hooks are shell commands, run with sh -c in the worktree they are for.
+
+  base      Runs when the base layer is first built, and again as --rebuild-on
+            says or when the command changes. Its output belongs in ignored
+            paths: changes to tracked files are reset. If it fails, the previous
+            base layer stays in use.
+  setup     Runs at the end of 'add'. If it fails, the worktree is kept: fix it
+            and run 'git cow setup'.
+  teardown  Runs before 'rm' deletes the worktree.
+
+  setup and teardown get:
+
+  GIT_COW_SLOT    a number no other worktree of the repository is using
+  GIT_COW_BRANCH  the worktree's branch
+  GIT_COW_PATH    the worktree
+  GIT_COW_MAIN    the main checkout
+
+EXAMPLES
+
+  A Node app with Compose, each worktree with its own port and containers:
+
+    git cow enable \
+      --base 'npm ci && docker compose build' \
+      --setup 'WEB_PORT=$((3000 + GIT_COW_SLOT)) docker compose up -d --wait' \
+      --teardown 'docker compose down -v' \
+      --rebuild-on package-lock.json --rebuild-on Dockerfile
+
+  A database for each worktree:
+
+    git cow enable \
+      --setup 'createdb "app_$GIT_COW_SLOT"' \
+      --teardown 'dropdb --if-exists "app_$GIT_COW_SLOT"'
+
+  A Python virtualenv, made in each worktree:
+
+    git cow enable --exclude .venv \
+      --setup 'python3 -m venv .venv && .venv/bin/pip install -r requirements.txt'
+
+  The main checkout's .env, copied into each worktree:
+
+    git cow enable --setup 'cp "$GIT_COW_MAIN/.env" .'
+
+SETTINGS
+
+  Kept in the repository's git config, and editable with git config: cow.base,
+  cow.setup, cow.teardown, cow.from, cow.rebuildOn, cow.exclude, cow.allowCopy
+  and cow.autoRefresh. To run 'enable' again, 'git cow disable' first.
+
+  After each 'add' the base layer updates in the background, fetching first if
+  it tracks a remote branch. cow.autoRefresh=false turns this off.
+
+REQUIREMENTS
+
+  git 2.36 or newer. APFS on macOS; Btrfs or XFS on Linux. On ext4, use
+  'git cow clone'; uncommitted changes stay in the original.

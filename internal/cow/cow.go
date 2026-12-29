@@ -17,11 +17,15 @@ import (
 
 var version string
 
-// usage is written for agents as much as people, in the shape of an llms.txt:
-// bare 'git cow' is all anyone needs to read to use it.
-//
-//go:embed help.md
-var usage string
+// usage is the short list of commands, printed after a mistyped one. guide follows
+// it on bare 'git cow' and says how to use git-cow well, so that an agent needs
+// nothing else. Both are read in a terminal, so they are plain text.
+var (
+	//go:embed usage.txt
+	usage string
+	//go:embed guide.txt
+	guide string
+)
 
 // errOut takes every message and hook output. A background refresh points it at
 // its log file.
@@ -88,7 +92,7 @@ func run(args []string) error {
 
 	switch cmd {
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(usage + "\n" + guide)
 		return nil
 	case "version", "--version":
 		fmt.Println("git-cow " + version)
