@@ -2,3 +2,4 @@
 *.bak
 *.zip
 /git-cow
+/release/
