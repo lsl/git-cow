@@ -1,7 +1,7 @@
 # git-cow
 
-Copy-on-write git worktrees that start with your dependencies, `.env` and
-containers already set up. macOS and Linux, no FUSE.
+Copy-on-write git worktrees that start with your dependencies already
+installed. macOS and Linux, no FUSE.
 
 ## Install
 
@@ -17,36 +17,17 @@ Needs git 2.36 or newer.
 
 ## Example
 
-For an app with a `package-lock.json`, a `.env` and a Compose file that
-publishes `${WEB_PORT}` and `${DB_PORT}`. Every worktree gets `node_modules`,
-its own ports, containers and database.
-
-`scripts/setup.sh`:
-
-```sh
-#!/bin/sh
-set -e
-
-cp "$GIT_COW_MAIN/.env" .env
-cat >> .env <<EOF
-
-WEB_PORT=$((3000 + GIT_COW_SLOT))
-DB_PORT=$((5400 + GIT_COW_SLOT))
-EOF
-docker compose up -d --wait
-```
+For an app with a `package-lock.json` and a Compose file that publishes
+`${WEB_PORT}`. Every worktree gets `node_modules`, its own web port and its own
+containers.
 
 Enable it:
 
 ```sh
-chmod +x scripts/setup.sh
-git add scripts/setup.sh
-git commit -m "Add git cow hooks"
-
 # npm ci runs in the base layer, so node_modules is installed there
 git cow enable \
   --base 'npm ci && docker compose build' \
-  --setup './scripts/setup.sh' \
+  --setup 'WEB_PORT=$((3000 + GIT_COW_SLOT)) docker compose up -d --wait' \
   --teardown 'docker compose down -v' \
   --rebuild-on package-lock.json --rebuild-on Dockerfile
 ```
@@ -66,11 +47,11 @@ git cow rm my-feature
 
 Use `git cow`, not `git worktree`.
 
-- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. The repo's hooks
-  set up dependencies, `.env` and containers. Don't reinstall, unless `add` says
+- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. Dependencies are
+  already installed and the repo's setup hook has run. Don't reinstall, unless
+  `add` says
   a file differs from the base layer: then run the command it prints.
 - Work only inside that folder. Never touch `.git/cow/`.
-- Ports are in the worktree's `.env`.
 - Remove: `git cow rm <name>` (not `git worktree remove`, which skips teardown).
 ```
 
