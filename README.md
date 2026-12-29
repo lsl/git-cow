@@ -1,7 +1,7 @@
 # git-cow
 
-Copy-on-write git worktrees that start with your dependencies already
-installed. macOS and Linux, no FUSE.
+Copy-on-write git worktrees that start with your dependencies installed on macOS
+and Linux.
 
 ## Install
 
@@ -47,10 +47,9 @@ git cow rm my-feature
 
 Use `git cow`, not `git worktree`.
 
-- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. Dependencies are
-  already installed and the repo's setup hook has run. Don't reinstall, unless
-  `add` says
-  a file differs from the base layer: then run the command it prints.
+- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. It's cloned from
+  the base layer, so don't reinstall, unless `add` says a file differs from the
+  base layer: then run the command it prints.
 - Work only inside that folder. Never touch `.git/cow/`.
 - Remove: `git cow rm <name>` (not `git worktree remove`, which skips teardown).
 ```

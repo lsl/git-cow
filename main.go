@@ -1,4 +1,4 @@
-// git-cow makes copy-on-write git worktrees that are ready to work in.
+// git-cow makes copy-on-write git worktrees.
 package main
 
 import "github.com/lsl/git-cow/internal/cow"

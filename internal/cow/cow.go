@@ -1,7 +1,7 @@
 // Package cow is git-cow: it keeps one ready-to-use "base layer" worktree per
 // repository and makes new
-// worktrees as copy-on-write clones of it, so they start with dependencies
-// already installed.
+// worktrees as copy-on-write clones of it, so they start with whatever was
+// installed there.
 package cow
 
 import (
