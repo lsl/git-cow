@@ -97,9 +97,10 @@ EXAMPLES
       --setup 'createdb "app_$GIT_COW_SLOT"' \
       --teardown 'dropdb --if-exists "app_$GIT_COW_SLOT"'
 
-  A Python virtualenv, made in each worktree:
+  A Python virtualenv writes its own path into its scripts, so one built in the
+  base layer would still point there. Make it in each worktree instead:
 
-    git cow enable --exclude .venv \
+    git cow enable \
       --setup 'python3 -m venv .venv && .venv/bin/pip install -r requirements.txt'
 
   The main checkout's .env, copied into each worktree:
