@@ -24,9 +24,9 @@ jobs:
       - run: |
           sudo apt-get update && sudo apt-get install -y btrfs-progs
           truncate -s 2G /tmp/img && mkfs.btrfs -q /tmp/img
-          sudo mkdir /mnt/cow && sudo mount -o loop /tmp/img /mnt/cow
-          sudo chown "$USER" /mnt/cow
-          REQUIRE_COW=1 TMPDIR=/mnt/cow ./test.sh
+          sudo mkdir /mnt/btrfs && sudo mount -o loop /tmp/img /mnt/btrfs
+          sudo chown "$USER" /mnt/btrfs
+          REQUIRE_COW=1 TMPDIR=/mnt/btrfs ./test.sh
   ext4-store:
     runs-on: ubuntu-latest
     steps:
