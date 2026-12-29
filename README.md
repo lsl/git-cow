@@ -45,9 +45,9 @@ git cow rm my-feature
 ```md
 ## Worktrees
 
-We use `git cow`, a copy-on-write replacement for `git worktree`, instead of
-`git worktree`. New worktrees start with dependencies already installed, and
-hooks handle setup and teardown. Run `git cow` to see how to use it.
+We use `git cow`, a copy-on-write replacement for `git worktree`. New worktrees
+start with dependencies already installed, and hooks handle setup and teardown.
+Run `git cow` to see how to use it.
 ```
 
 ## Commands
