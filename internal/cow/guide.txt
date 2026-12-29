@@ -17,8 +17,14 @@ EVERYDAY USE
   git cow list
   git cow rm my-feature                 by branch or path
 
-  - Don't reinstall or rebuild after 'add'. If 'add' says a file differs from
-    the base layer, it names the command that updates the worktree.
+  - Don't reinstall or rebuild after 'add', unless it says a --rebuild-on file
+    differs on the branch you asked for. Then run the command it names, in the
+    worktree. For example, on a branch that changed its dependencies:
+
+      $ git cow add ../worktrees/upgrade upgrade
+      git-cow: cloned to /home/you/worktrees/upgrade
+      git-cow: package-lock.json differs from the base layer here; to update this worktree, run in it: npm ci && docker compose build
+
   - Remove with 'git cow rm', not 'git worktree remove', which skips teardown.
   - Leave .git/cow/ alone.
   - 'add' in a repository that isn't enabled enables it first, with no hooks.
