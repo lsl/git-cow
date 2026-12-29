@@ -4,6 +4,6 @@ package main
 import "github.com/lsl/git-cow/internal/cow"
 
 // version is overwritten by the Homebrew formula at build time.
-var version = "0.1.0"
+var version = "0.1.1"
 
 func main() { cow.Main(version) }
