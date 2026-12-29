@@ -85,6 +85,14 @@ mkdir .git/cow/next .git/cow/old
 git cow refresh --force
 ok "recovers after a killed process"
 
+# git-cow itself, not 'git cow': kill -9 on git would leave its child running.
+git config cow.seed 'sleep 5'
+git-cow refresh --force >/dev/null 2>&1 & p=$!
+sleep 1; kill -9 $p; wait $p 2>/dev/null || true
+git config cow.seed 'mkdir -p deps && echo dep > deps/d'
+git cow refresh --force
+ok "recovers after a refresh is killed outright"
+
 chmod -R u+w .git/cow/seed; rm -rf .git/cow/seed
 git cow add reseeded
 is "rebuilds a deleted seed" "$(git -C ../repo-reseeded status --porcelain)" ""

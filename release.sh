@@ -4,8 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 v=${1:?usage: ./release.sh <version>}
 owner=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]([^/]+)/.*$#\1#')
+go build -o git-cow .
 [ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
-[ "$(./git-cow version)" = "git-cow $v" ] || { echo "set VERSION=$v in git-cow first" >&2; exit 1; }
+[ "$(./git-cow version)" = "git-cow $v" ] || { echo "set version = \"$v\" in main.go first" >&2; exit 1; }
 ./test.sh
 git tag "v$v"
 git push origin HEAD "v$v"
