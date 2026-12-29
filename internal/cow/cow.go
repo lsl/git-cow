@@ -33,7 +33,7 @@ const usage = `usage: git cow <command>
   enable [options]    Turn on for this repo and build the base layer worktree
       --base <cmd>        hook: run once in the base layer (install, build); every
                           worktree starts with the result
-      --rerun-on <path>   rerun the base hook only if this file changed
+      --rebuild-on <path> rebuild the base layer only if this file changed
                           (repeatable; default: whenever --from moves)
       --setup <cmd>       hook: run in each new worktree (ports, containers)
       --teardown <cmd>    hook: run in a worktree before it is removed

@@ -71,7 +71,7 @@ git cow enable \
   --base './scripts/cow.sh base' \
   --setup './scripts/cow.sh setup' \
   --teardown './scripts/cow.sh teardown' \
-  --rerun-on package-lock.json --rerun-on Dockerfile
+  --rebuild-on package-lock.json --rebuild-on Dockerfile
 ```
 
 Use it:
@@ -80,6 +80,21 @@ Use it:
 git cow add ../worktrees/my-feature   # clones the base layer, node_modules and all
 git cow list
 git cow rm my-feature
+```
+
+## CLAUDE.md
+
+```md
+## Worktrees
+
+Use `git cow`, not `git worktree`.
+
+- Create: `git cow add ../worktrees/<name>`, on branch `<name>`. The repo's hooks
+  set up dependencies, `.env` and containers. Don't reinstall, unless `add` says
+  a file differs from the base layer: then run the command it prints.
+- Work only inside that folder. Never touch `.git/cow/`.
+- Ports are in the worktree's `.env`.
+- Remove: `git cow rm <name>` (not `git worktree remove`, which skips teardown).
 ```
 
 ## Commands
@@ -107,7 +122,7 @@ git cow rm my-feature
 | `--base <cmd>` | `enable`, `clone` | Run once in the base layer |
 | `--setup <cmd>` | `enable`, `clone` | Run in each new worktree |
 | `--teardown <cmd>` | `enable`, `clone` | Run before a worktree is removed |
-| `--rerun-on <path>` | `enable`, `clone` | Rerun the base hook only when this file changes. Repeatable |
+| `--rebuild-on <path>` | `enable`, `clone` | Rebuild the base layer only when this file changes. Repeatable |
 | `--from <ref>` | `enable`, `clone` | What the base layer tracks (default: the default branch) |
 | `--exclude <path>` | `enable`, `clone` | Leave out of new worktrees, such as `.venv`. Repeatable |
 | `--allow-copy` | `enable`, `clone` | Make full copies if the disk can't share space |
@@ -117,7 +132,7 @@ git cow rm my-feature
 | `--track`, `--no-track` | `add` | Upstream tracking for a new branch |
 | `--guess-remote`, `--no-guess-remote` | `add` | As `git worktree add` |
 | `-f`, `--force` | `rm` | Remove despite uncommitted changes or a failed teardown |
-| `-f`, `--force` | `refresh` | Rerun the base hook even if nothing changed |
+| `-f`, `--force` | `refresh` | Rebuild the base layer even if nothing changed |
 | `--size <n>g` | `init` | Largest size of the store (default: the free space) |
 | `--yes` | `deinit` | Don't ask for confirmation |
 
@@ -127,7 +142,7 @@ git cow rm my-feature
   worktrees), `GIT_COW_BRANCH`, `GIT_COW_PATH` and `GIT_COW_MAIN` (the main
   checkout).
 - Settings are in the repo's git config: `cow.base`, `cow.setup`,
-  `cow.teardown`, `cow.from`, `cow.rerunOn`, `cow.exclude`, `cow.allowCopy` and
+  `cow.teardown`, `cow.from`, `cow.rebuildOn`, `cow.exclude`, `cow.allowCopy` and
   `cow.autoRefresh`.
 - On ext4, use `git cow clone . --base 'npm ci'` instead of `enable`.
   Uncommitted changes stay in the original.

@@ -34,7 +34,7 @@ Update the base layer now. \fBadd\fR also does this in the background.
 .TP
 .B enable \fR[\fIoptions\fR]
 Build the base layer. Options: \fB\-\-base\fR, \fB\-\-setup\fR and
-\fB\-\-teardown\fR \fIcmd\fR (see HOOKS), \fB\-\-rerun\-on\fR \fIpath\fR,
+\fB\-\-teardown\fR \fIcmd\fR (see HOOKS), \fB\-\-rebuild\-on\fR \fIpath\fR,
 \fB\-\-from\fR \fIref\fR, \fB\-\-exclude\fR \fIpath\fR and
 \fB\-\-allow\-copy\fR.
 .TP
@@ -65,7 +65,7 @@ Each hook is a shell command, set with an \fBenable\fR option or
 .TP
 .B base \fR(\fB\-\-base\fR, \fIcow.base\fR)
 Runs once in the base layer, so every worktree starts with the result. Use it to
-install and build. Reruns when a \fB\-\-rerun\-on\fR file changes, or whenever
+install and build. Runs again when a \fB\-\-rebuild\-on\fR file changes, or whenever
 \fB\-\-from\fR moves if none are given. If it fails, the previous base layer stays in use.
 .TP
 .B setup \fR(\fB\-\-setup\fR, \fIcow.setup\fR)

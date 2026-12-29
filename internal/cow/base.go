@@ -22,10 +22,10 @@ func (c *cow) runBase(tree string) error {
 func (c *cow) enable(args []string) error {
 	var from, base, setup, teardown string
 	var allow bool
-	var excludes, rerun []string
+	var excludes, rebuild []string
 	for len(args) > 0 {
 		switch flag := args[0]; flag {
-		case "--from", "--base", "--setup", "--teardown", "--exclude", "--rerun-on":
+		case "--from", "--base", "--setup", "--teardown", "--exclude", "--rebuild-on":
 			if len(args) < 2 {
 				return fail("%s needs a value", flag)
 			}
@@ -39,8 +39,8 @@ func (c *cow) enable(args []string) error {
 				setup = value
 			case "--teardown":
 				teardown = value
-			case "--rerun-on":
-				rerun = append(rerun, value)
+			case "--rebuild-on":
+				rebuild = append(rebuild, value)
 			case "--exclude":
 				if err := checkExclude(value); err != nil {
 					return err
@@ -109,8 +109,8 @@ func (c *cow) enable(args []string) error {
 	for _, e := range excludes {
 		settings = append(settings, []string{"--add", "cow.exclude", e})
 	}
-	for _, e := range rerun {
-		settings = append(settings, []string{"--add", "cow.rerunOn", e})
+	for _, e := range rebuild {
+		settings = append(settings, []string{"--add", "cow.rebuildOn", e})
 	}
 	for _, s := range settings {
 		if err := git(append([]string{"config", "--local"}, s...)...); err != nil {
@@ -168,12 +168,12 @@ func (c *cow) baseNeeded(old, new string) bool {
 	if old == new {
 		return false
 	}
-	return len(c.cfgAll("cow.rerunOn")) == 0 || len(c.watchedChanges(old, new)) > 0
+	return len(c.cfgAll("cow.rebuildOn")) == 0 || len(c.watchedChanges(old, new)) > 0
 }
 
-// watchedChanges lists the --rerun-on files that differ between two commits.
+// watchedChanges lists the --rebuild-on files that differ between two commits.
 func (c *cow) watchedChanges(old, new string) []string {
-	paths := c.cfgAll("cow.rerunOn")
+	paths := c.cfgAll("cow.rebuildOn")
 	if len(paths) == 0 {
 		return nil
 	}

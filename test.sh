@@ -116,7 +116,7 @@ is "a moved repo keeps working" "$(git -C ../moved-after-move status --porcelain
 
 # --- when setup reruns
 git config cow.base 'mkdir -p deps && echo run >> deps/runs'
-git config cow.rerunOn a
+git config cow.rebuildOn a
 runs() { wc -l < .git/cow/base/deps/runs | tr -d ' '; }
 git cow refresh; is "a new setup command runs" "$(runs)" 1
 git cow refresh; is "nothing changed, no rerun" "$(runs)" 1
