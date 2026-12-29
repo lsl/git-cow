@@ -87,7 +87,8 @@ formula:
 
 # Installs and tests the formula from a local tap, under a name of its own and
 # keg-only, so a git-cow already installed is neither in the way nor touched.
-# The tap and what it installed are removed however the test ends.
+# The tap and what it installed are removed however the test ends. It is trusted
+# first, or in a terminal Homebrew stops to ask.
 install-test:
 	@set -e; export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_AUTOREMOVE=1; \
 	! brew tap | grep -qx $(TEST_TAP) || brew untap --force $(TEST_TAP); \
@@ -96,6 +97,7 @@ install-test:
 	tap=$$(brew --repository $(TEST_TAP)); \
 	awk '{ sub(/^class GitCow </, "class GitCowReleaseTest <"); print } /^  license / { print "  keg_only \"it only tests a release\"" }' \
 		"$(FORMULA).untested" > "$$tap/Formula/git-cow-release-test.rb"; \
+	brew trust --formula $(TEST_TAP)/git-cow-release-test; \
 	brew install --build-from-source $(TEST_TAP)/git-cow-release-test; \
 	brew test $(TEST_TAP)/git-cow-release-test
 
