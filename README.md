@@ -17,8 +17,9 @@ Needs git 2.36 or newer.
 
 ## Example
 
-For an app with a `package-lock.json`, a `Dockerfile` and a `.env`. Every
-worktree gets `node_modules`, its own ports, containers and database.
+For an app with a `package-lock.json`, a `.env` and a Compose file that
+publishes `${WEB_PORT}` and `${DB_PORT}`. Every worktree gets `node_modules`,
+its own ports, containers and database.
 
 `scripts/setup.sh`:
 
@@ -35,25 +36,11 @@ EOF
 docker compose up -d --wait
 ```
 
-`compose.yaml`:
-
-```yaml
-services:
-  web:
-    build: .
-    ports: ["${WEB_PORT:-3000}:3000"]
-  db:
-    image: postgres:16
-    ports: ["${DB_PORT:-5400}:5432"]
-    environment:
-      POSTGRES_PASSWORD: dev
-```
-
 Enable it:
 
 ```sh
 chmod +x scripts/setup.sh
-git add compose.yaml scripts/setup.sh
+git add scripts/setup.sh
 git commit -m "Add git cow hooks"
 
 # npm ci runs in the base layer, so node_modules is installed there
