@@ -1,7 +1,7 @@
 class GitCow < Formula
   desc "Copy-on-write git worktrees with dependencies already in place"
-  homepage "https://github.com/lsl/homebrew-git-cow"
-  url "https://github.com/lsl/homebrew-git-cow/archive/refs/tags/v0.1.0.tar.gz"
+  homepage "https://github.com/lsl/git-cow"
+  url "https://github.com/lsl/git-cow/archive/refs/tags/v0.1.0.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
 

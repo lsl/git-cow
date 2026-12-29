@@ -9,8 +9,8 @@ There's no release yet, so `brew install` doesn't work. Until v0.1.0, run it
 from a clone:
 
 ```sh
-git clone https://github.com/lsl/homebrew-git-cow
-export PATH="$PWD/homebrew-git-cow:$PATH"
+git clone https://github.com/lsl/git-cow
+export PATH="$PWD/git-cow:$PATH"
 ```
 
 ## Use
@@ -97,4 +97,10 @@ post-checkout check fail. Run `GIT_CONFIG_GLOBAL=/dev/null ./test.sh` instead.
 
 ## Releasing
 
-Push this repo to GitHub as `homebrew-git-cow`, then run `./release.sh 0.1.0`.
+Run `./release.sh 0.1.0`. The repo has to be public, or the release tarball
+can't be downloaded. After the first release, `brew install` works:
+
+```sh
+brew tap lsl/git-cow https://github.com/lsl/git-cow
+brew install lsl/git-cow/git-cow
+```

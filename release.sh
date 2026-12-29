@@ -9,14 +9,13 @@ owner=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]([^/]+)/.*$#\1#'
 ./test.sh
 git tag "v$v"
 git push origin HEAD "v$v"
-url=https://github.com/$owner/homebrew-git-cow/archive/refs/tags/v$v.tar.gz
+url=https://github.com/$owner/git-cow/archive/refs/tags/v$v.tar.gz
 tarball=$(mktemp)
 trap 'rm -f "$tarball"' EXIT
 curl -fsSL --retry 5 --retry-all-errors "$url" -o "$tarball"
 sha=$( (shasum -a 256 "$tarball" 2>/dev/null || sha256sum "$tarball") | cut -d' ' -f1)
-sed -i.bak -E "s#OWNER#$owner#g; s#^  url .*#  url \"$url\"#; s#^  sha256 .*#  sha256 \"$sha\"#" Formula/git-cow.rb
-sed -i.bak "s#OWNER#$owner#g" README.md
-rm -f Formula/git-cow.rb.bak README.md.bak
+sed -i.bak -E "s#^  url .*#  url \"$url\"#; s#^  sha256 .*#  sha256 \"$sha\"#" Formula/git-cow.rb
+rm -f Formula/git-cow.rb.bak
 git commit -qam "Release v$v"
 git push origin HEAD
-echo "Released. Install with: brew install $owner/git-cow/git-cow"
+echo "Released. Install with: brew tap $owner/git-cow https://github.com/$owner/git-cow && brew install $owner/git-cow/git-cow"
