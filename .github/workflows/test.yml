@@ -11,8 +11,9 @@ jobs:
         with:
           go-version-file: go.mod
       - run: test -z "$(gofmt -l .)" && go vet ./... && GOOS=linux go vet ./...
-      - run: go build -o git-cow .
-      - run: REQUIRE_COW=1 PATH="/bin:$PATH" /bin/bash ./test.sh   # stock bash 3.2
+      - run: go install ./v1/git-cow && test -x "$(go env GOPATH)/bin/git-cow"
+      - run: go build -C v1/git-cow
+      - run: REQUIRE_COW=1 PATH="/bin:$PATH" /bin/bash ./v1/git-cow/test.sh   # stock bash 3.2
   btrfs:
     runs-on: ubuntu-latest
     steps:
@@ -20,13 +21,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go build -o git-cow .
+      - run: go build -C v1/git-cow
       - run: |
           sudo apt-get update && sudo apt-get install -y btrfs-progs
           truncate -s 2G /tmp/img && mkfs.btrfs -q /tmp/img
           sudo mkdir /mnt/btrfs && sudo mount -o loop /tmp/img /mnt/btrfs
           sudo chown "$USER" /mnt/btrfs
-          REQUIRE_COW=1 TMPDIR=/mnt/btrfs ./test.sh
+          REQUIRE_COW=1 TMPDIR=/mnt/btrfs ./v1/git-cow/test.sh
   ext4-store:
     runs-on: ubuntu-latest
     steps:
@@ -34,22 +35,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go build -o git-cow .
+      - run: go build -C v1/git-cow
       - run: sudo apt-get update && sudo apt-get install -y btrfs-progs
-      - run: ./test-store.sh
-  formula:
-    if: github.event_name == 'push'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      # Installs the formula as a user would, but from this checkout.
-      - run: |
-          git checkout -B formula-test
-          brew tap-new local/test --no-git
-          formula="$(brew --repository)/Library/Taps/local/homebrew-test/Formula/git-cow.rb"
-          cp Formula/git-cow.rb "$formula"
-          sed -i '' "s#^  head .*#  head \"file://$GITHUB_WORKSPACE\", using: :git, branch: \"formula-test\"#" "$formula"
-          brew install --HEAD local/test/git-cow
-          brew test local/test/git-cow
+      - run: ./v1/git-cow/test-store.sh

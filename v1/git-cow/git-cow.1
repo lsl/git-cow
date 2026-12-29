@@ -15,19 +15,21 @@ create a Btrfs store at ~/cow. Needs git 2.36 or newer.
 .B add \fIbranch\fR
 Create a worktree for a new or existing branch.
 .TP
-.B add \fR[\fB\-b\fR \fIbranch\fR] \fIpath\fR [\fIcommit-ish\fR]
-The same, with \fBgit worktree add\fR arguments.
+.B add \fR[\fIoptions\fR] \fIpath\fR [\fIcommit-ish\fR]
+The same, with \fBgit worktree add\fR arguments. Options:
+\fB\-b\fR and \fB\-B\fR \fIbranch\fR, \fB\-d\fR, \fB\-\-detach\fR, \fB\-f\fR, \fB\-\-force\fR,
+\fB\-\-track\fR, \fB\-\-no\-track\fR, \fB\-\-guess\-remote\fR, \fB\-\-no\-guess\-remote\fR.
 .TP
 .B list
 Show worktrees and whether the seed is current.
 .TP
-.B rm \fR[\fB\-f\fR] \fIbranch\fR|\fIpath\fR
-Run its teardown hook, then remove it.
+.B rm \fR[\fB\-f\fR] \fIbranch\fR|\fIpath\fR...
+Run its teardown hook, then remove it. Also \fBremove\fR.
 .TP
 .B setup\fR, \fBteardown \fR[\fIbranch\fR|\fIpath\fR]
 Run that hook by hand, in the current worktree by default.
 .TP
-.B refresh \fR[\fB\-\-force\fR]
+.B refresh \fR[\fB\-f\fR|\fB\-\-force\fR]
 Update the seed now. \fBadd\fR also does this in the background.
 .TP
 .B enable \fR[\fIoptions\fR]
@@ -45,11 +47,18 @@ Clone into ~/cow/\fIname\fR/main and enable it there.
 .B init \fR[\fB\-\-size\fR \fIn\fRg]
 Linux: create a Btrfs store at ~/cow and mount it at every boot. Uses sudo.
 .TP
-.B deinit
+.B deinit \fR[\fB\-\-yes\fR]
 Permanently delete the store and every repo in it.
+\fB\-\-yes\fR skips the confirmation.
 .TP
 .B doctor
 Check whether this machine and repository can use git-cow.
+.TP
+.B version
+Print the version.
+.TP
+.B help
+Print usage.
 .SH HOOKS
 Each hook is a shell command, set with an \fBenable\fR option or
 \fBgit config\fR.
