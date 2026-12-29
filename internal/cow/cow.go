@@ -1,7 +1,7 @@
-// git-cow keeps one ready-to-use "seed" worktree per repository and makes new
+// Package cow is git-cow: it keeps one ready-to-use "seed" worktree per repository and makes new
 // worktrees as copy-on-write clones of it, so they start with dependencies
 // already installed.
-package main
+package cow
 
 import (
 	"errors"
@@ -13,8 +13,7 @@ import (
 	"syscall"
 )
 
-// version is overwritten by the Homebrew formula at build time.
-var version = "0.1.0"
+var version string
 
 const usage = `usage: git cow <command>
 
@@ -87,7 +86,9 @@ func interruption() error {
 	return exitCode(130)
 }
 
-func main() {
+// Main runs git-cow with the process arguments and exits on failure.
+func Main(v string) {
+	version = v
 	signal.Notify(interrupted, os.Interrupt, syscall.SIGTERM)
 	err := run(os.Args[1:])
 	if sig := interruption(); sig != nil {

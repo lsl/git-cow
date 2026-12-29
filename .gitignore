@@ -1,4 +1,4 @@
 .DS_Store
 *.bak
 *.zip
-/v1/git-cow/git-cow
+/git-cow

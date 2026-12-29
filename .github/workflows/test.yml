@@ -11,9 +11,9 @@ jobs:
         with:
           go-version-file: go.mod
       - run: test -z "$(gofmt -l .)" && go vet ./... && GOOS=linux go vet ./...
-      - run: go install ./v1/git-cow && test -x "$(go env GOPATH)/bin/git-cow"
-      - run: go build -C v1/git-cow
-      - run: REQUIRE_COW=1 PATH="/bin:$PATH" /bin/bash ./v1/git-cow/test.sh   # stock bash 3.2
+      - run: go install . && test -x "$(go env GOPATH)/bin/git-cow"
+      - run: go build -o git-cow .
+      - run: REQUIRE_COW=1 PATH="/bin:$PATH" /bin/bash ./test.sh   # stock bash 3.2
   btrfs:
     runs-on: ubuntu-latest
     steps:
@@ -21,13 +21,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go build -C v1/git-cow
+      - run: go build -o git-cow .
       - run: |
           sudo apt-get update && sudo apt-get install -y btrfs-progs
           truncate -s 2G /tmp/img && mkfs.btrfs -q /tmp/img
           sudo mkdir /mnt/btrfs && sudo mount -o loop /tmp/img /mnt/btrfs
           sudo chown "$USER" /mnt/btrfs
-          REQUIRE_COW=1 TMPDIR=/mnt/btrfs ./v1/git-cow/test.sh
+          REQUIRE_COW=1 TMPDIR=/mnt/btrfs ./test.sh
   ext4-store:
     runs-on: ubuntu-latest
     steps:
@@ -35,6 +35,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go build -C v1/git-cow
+      - run: go build -o git-cow .
       - run: sudo apt-get update && sudo apt-get install -y btrfs-progs
-      - run: ./v1/git-cow/test-store.sh
+      - run: ./test-store.sh

@@ -1,4 +1,4 @@
-package main
+package cow
 
 // The store: repos in ~/cow, on a Btrfs image where the disk can't clone files.
 
