@@ -6,7 +6,7 @@ git-cow \- copy-on-write git worktrees
 .I command
 .RI [ arguments ]
 .SH DESCRIPTION
-Keeps one ready-to-use "seed" worktree in .git/cow/seed and creates new
+Keeps one ready-to-use "base layer" worktree in .git/cow/base and creates new
 worktrees as copy-on-write clones of it, including ignored files such as
 node_modules. Uses APFS on macOS, and Btrfs or XFS on Linux. On ext4 it can
 create a Btrfs store at ~/cow. Needs git 2.36 or newer.
@@ -21,7 +21,7 @@ The same, with \fBgit worktree add\fR arguments. Options:
 \fB\-\-track\fR, \fB\-\-no\-track\fR, \fB\-\-guess\-remote\fR, \fB\-\-no\-guess\-remote\fR.
 .TP
 .B list
-Show worktrees and whether the seed is current.
+Show worktrees and whether the base layer is current.
 .TP
 .B rm \fR[\fB\-f\fR] \fIbranch\fR|\fIpath\fR...
 Run its teardown hook, then remove it. Also \fBremove\fR.
@@ -30,16 +30,16 @@ Run its teardown hook, then remove it. Also \fBremove\fR.
 Run that hook by hand, in the current worktree by default.
 .TP
 .B refresh \fR[\fB\-f\fR|\fB\-\-force\fR]
-Update the seed now. \fBadd\fR also does this in the background.
+Update the base layer now. \fBadd\fR also does this in the background.
 .TP
 .B enable \fR[\fIoptions\fR]
-Build the seed. Options: \fB\-\-seed\fR, \fB\-\-setup\fR and
+Build the base layer. Options: \fB\-\-base\fR, \fB\-\-setup\fR and
 \fB\-\-teardown\fR \fIcmd\fR (see HOOKS), \fB\-\-rerun\-on\fR \fIpath\fR,
-\fB\-\-base\fR \fIref\fR, \fB\-\-exclude\fR \fIpath\fR and
+\fB\-\-from\fR \fIref\fR, \fB\-\-exclude\fR \fIpath\fR and
 \fB\-\-allow\-copy\fR.
 .TP
 .B disable
-Remove the seed and settings. Existing worktrees stay.
+Remove the base layer and settings. Existing worktrees stay.
 .TP
 .B clone \fIurl\fR|\fIpath\fR [\fIname\fR]
 Clone into ~/cow/\fIname\fR/main and enable it there.
@@ -63,10 +63,10 @@ Print usage.
 Each hook is a shell command, set with an \fBenable\fR option or
 \fBgit config\fR.
 .TP
-.B seed \fR(\fB\-\-seed\fR, \fIcow.seed\fR)
-Runs once in the seed, so every worktree starts with the result. Use it to
+.B base \fR(\fB\-\-base\fR, \fIcow.base\fR)
+Runs once in the base layer, so every worktree starts with the result. Use it to
 install and build. Reruns when a \fB\-\-rerun\-on\fR file changes, or whenever
-the base moves if none are given. If it fails, the previous seed stays in use.
+\fB\-\-from\fR moves if none are given. If it fails, the previous base layer stays in use.
 .TP
 .B setup \fR(\fB\-\-setup\fR, \fIcow.setup\fR)
 Runs in each new worktree, at the end of \fBadd\fR. If it fails, the worktree is

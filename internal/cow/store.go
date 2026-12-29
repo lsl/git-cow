@@ -245,7 +245,7 @@ func (c *cow) clone(args []string) error {
 	copies := false
 	for len(args) > 0 {
 		switch a := args[0]; a {
-		case "--seed", "--setup", "--teardown", "--base", "--exclude", "--rerun-on":
+		case "--base", "--setup", "--teardown", "--from", "--exclude", "--rerun-on":
 			if len(args) < 2 {
 				return fail("%s needs a value", a)
 			}

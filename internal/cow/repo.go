@@ -18,9 +18,9 @@ func (c *cow) openRepo() error {
 	}
 	c.common = common
 	c.state = filepath.Join(common, "cow")
-	c.seed = filepath.Join(c.state, "seed")
+	c.base = filepath.Join(c.state, "base")
 	c.next = filepath.Join(c.state, "next")
-	return c.healSeed()
+	return c.healBase()
 }
 
 func (c *cow) stateFile(name string) string { return filepath.Join(c.state, name) }
@@ -64,10 +64,10 @@ func writeLine(path, text string) error {
 }
 
 func (c *cow) enabled() bool {
-	return c.cfg("cow.base") != "" && exists(filepath.Join(c.seed, ".git"))
+	return c.cfg("cow.from") != "" && exists(filepath.Join(c.base, ".git"))
 }
 
-func (c *cow) needSeed() error {
+func (c *cow) needBase() error {
 	if !c.enabled() {
 		return fail("not enabled here; run 'git cow enable' first")
 	}
@@ -107,20 +107,20 @@ func (c *cow) dropNext() error {
 	return nil
 }
 
-// seedLink reads which of the repository's worktree records a seed points at.
-func seedLink(tree string) (link, id string) {
+// baseLink reads which of the repository's worktree records a base layer points at.
+func baseLink(tree string) (link, id string) {
 	link = strings.TrimPrefix(readLine(filepath.Join(tree, ".git")), "gitdir: ")
 	return link, filepath.Base(link)
 }
 
-// healSeed fixes the seed's two-way link after the repository has been moved or
+// healBase fixes the base layer's two-way link after the repository has been moved or
 // copied, which would otherwise leave it pointing at the old location.
-func (c *cow) healSeed() error {
-	dotGit := filepath.Join(c.seed, ".git")
+func (c *cow) healBase() error {
+	dotGit := filepath.Join(c.base, ".git")
 	if info, err := os.Stat(dotGit); err != nil || info.IsDir() {
 		return nil
 	}
-	link, id := seedLink(c.seed)
+	link, id := baseLink(c.base)
 	record := filepath.Join(c.common, "worktrees", id)
 	if info, err := os.Stat(record); err != nil || !info.IsDir() {
 		return nil

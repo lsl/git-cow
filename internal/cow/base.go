@@ -8,9 +8,9 @@ import (
 	"syscall"
 )
 
-func (c *cow) runSeed(tree string) error {
-	if command := c.cfg("cow.seed"); command != "" {
-		say("running the seed hook: %s", command)
+func (c *cow) runBase(tree string) error {
+	if command := c.cfg("cow.base"); command != "" {
+		say("running the base hook: %s", command)
 		if err := shell(tree, command); err != nil {
 			return err
 		}
@@ -20,21 +20,21 @@ func (c *cow) runSeed(tree string) error {
 }
 
 func (c *cow) enable(args []string) error {
-	var base, seed, setup, teardown string
+	var from, base, setup, teardown string
 	var allow bool
 	var excludes, rerun []string
 	for len(args) > 0 {
 		switch flag := args[0]; flag {
-		case "--base", "--seed", "--setup", "--teardown", "--exclude", "--rerun-on":
+		case "--from", "--base", "--setup", "--teardown", "--exclude", "--rerun-on":
 			if len(args) < 2 {
 				return fail("%s needs a value", flag)
 			}
 			value := args[1]
 			switch flag {
+			case "--from":
+				from = value
 			case "--base":
 				base = value
-			case "--seed":
-				seed = value
 			case "--setup":
 				setup = value
 			case "--teardown":
@@ -59,19 +59,19 @@ func (c *cow) enable(args []string) error {
 		return fail("already enabled; run 'git cow disable' first to change it")
 	}
 
-	if base == "" {
-		base = c.cfg("cow.base")
+	if from == "" {
+		from = c.cfg("cow.from")
 	}
-	if base == "" {
+	if from == "" {
 		var ok bool
-		if base, ok = gitTry("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); !ok {
-			if base, ok = gitTry("symbolic-ref", "-q", "--short", "HEAD"); !ok {
-				return fail("no default branch found; pass --base <ref>")
+		if from, ok = gitTry("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); !ok {
+			if from, ok = gitTry("symbolic-ref", "-q", "--short", "HEAD"); !ok {
+				return fail("no default branch found; pass --from <ref>")
 			}
 		}
 	}
-	if _, ok := gitTry("rev-parse", "-q", "--verify", base+"^{commit}"); !ok {
-		return fail("no such commit: %s", base)
+	if _, ok := gitTry("rev-parse", "-q", "--verify", from+"^{commit}"); !ok {
+		return fail("no such commit: %s", from)
 	}
 
 	if err := c.lock("refresh"); err != nil {
@@ -89,16 +89,16 @@ func (c *cow) enable(args []string) error {
 		warn("copy-on-write unavailable; worktrees will be full copies")
 	}
 
-	say("creating the seed from %s", base)
-	// -f -f also replaces a seed that was deleted by hand.
-	if err := git("worktree", "add", "-q", "-f", "-f", "--detach", c.seed, base); err != nil {
+	say("creating the base layer from %s", from)
+	// -f -f also replaces a base layer that was deleted by hand.
+	if err := git("worktree", "add", "-q", "-f", "-f", "--detach", c.base, from); err != nil {
 		return err
 	}
-	if err := git("worktree", "lock", "--reason", "git-cow seed", c.seed); err != nil {
+	if err := git("worktree", "lock", "--reason", "git-cow base layer", c.base); err != nil {
 		return err
 	}
-	settings := [][]string{{"cow.base", base}}
-	for _, s := range [][]string{{"cow.seed", seed}, {"cow.setup", setup}, {"cow.teardown", teardown}} {
+	settings := [][]string{{"cow.from", from}}
+	for _, s := range [][]string{{"cow.base", base}, {"cow.setup", setup}, {"cow.teardown", teardown}} {
 		if s[1] != "" {
 			settings = append(settings, s)
 		}
@@ -117,13 +117,13 @@ func (c *cow) enable(args []string) error {
 			return err
 		}
 	}
-	if err := c.runSeed(c.seed); err != nil {
+	if err := c.runBase(c.base); err != nil {
 		if sig := interruption(); sig != nil {
 			return sig
 		}
-		return fail("the seed hook failed; fix it, then run 'git cow refresh'")
+		return fail("the base hook failed; fix it, then run 'git cow refresh'")
 	}
-	if err := writeLine(c.stateFile("seed-ran"), c.cfg("cow.seed")); err != nil {
+	if err := writeLine(c.stateFile("base-ran"), c.cfg("cow.base")); err != nil {
 		return err
 	}
 	if err := writeLine(c.stateFile("ready"), ""); err != nil {
@@ -133,14 +133,14 @@ func (c *cow) enable(args []string) error {
 	return nil
 }
 
-// autoRefresh brings the seed up to date for next time, without making this
+// autoRefresh brings the base layer up to date for next time, without making this
 // 'add' wait.
 func (c *cow) autoRefresh() {
 	if c.cfg("cow.autoRefresh") == "false" {
 		return
 	}
 	if exists(c.stateFile("refresh-failed")) {
-		warn("the last background refresh failed, so new worktrees use an older seed; see %s",
+		warn("the last background refresh failed, so new worktrees use an older base layer; see %s",
 			c.stateFile("refresh.log"))
 	}
 	cmd := exec.Command("nice", c.self, "refresh", "--auto")
@@ -159,10 +159,10 @@ func (c *cow) autoRefresh() {
 	_ = cmd.Process.Release()
 }
 
-// seedNeeded reports whether the seed hook has to run to take the seed from
+// baseNeeded reports whether the base hook has to run to take the base layer from
 // commit old to commit new.
-func (c *cow) seedNeeded(old, new string) bool {
-	if !exists(c.stateFile("ready")) || readLine(c.stateFile("seed-ran")) != c.cfg("cow.seed") {
+func (c *cow) baseNeeded(old, new string) bool {
+	if !exists(c.stateFile("ready")) || readLine(c.stateFile("base-ran")) != c.cfg("cow.base") {
 		return true
 	}
 	if old == new {
@@ -177,7 +177,7 @@ func (c *cow) watchedChanges(old, new string) []string {
 	if len(paths) == 0 {
 		return nil
 	}
-	out, _ := gitOutput(append([]string{"-C", c.seed, "diff", "--name-only", old, new, "--"}, paths...)...)
+	out, _ := gitOutput(append([]string{"-C", c.base, "diff", "--name-only", old, new, "--"}, paths...)...)
 	return lines(out)
 }
 
@@ -206,43 +206,43 @@ func (c *cow) refresh(args []string) (err error) {
 	} else if err := c.lock("refresh"); err != nil {
 		return err
 	}
-	if err := c.needSeed(); err != nil {
+	if err := c.needBase(); err != nil {
 		return err
 	}
-	base := c.cfg("cow.base")
-	if remote, _, found := strings.Cut(base, "/"); found {
+	from := c.cfg("cow.from")
+	if remote, _, found := strings.Cut(from, "/"); found {
 		remotes, _ := gitOutput("remote")
 		for _, r := range lines(remotes) {
 			if r == remote && git("fetch", "-q", remote) != nil {
-				warn("fetch failed; using the last known %s", base)
+				warn("fetch failed; using the last known %s", from)
 			}
 		}
 	}
-	old, err := gitOutput("-C", c.seed, "rev-parse", "HEAD")
+	old, err := gitOutput("-C", c.base, "rev-parse", "HEAD")
 	if err != nil {
 		return err
 	}
-	new, err := gitOutput("rev-parse", "--verify", base+"^{commit}")
+	new, err := gitOutput("rev-parse", "--verify", from+"^{commit}")
 	if err != nil {
 		return err
 	}
 	setup := true
-	if !force && !c.seedNeeded(old, new) {
+	if !force && !c.baseNeeded(old, new) {
 		setup = false
 		if old == new {
 			_ = os.Remove(c.stateFile("refresh-failed"))
-			say("seed is already current")
+			say("base layer is already current")
 			return nil
 		}
 	}
-	attempt := new + " " + c.cfg("cow.seed")
+	attempt := new + " " + c.cfg("cow.base")
 	// Don't repeat a failure on every 'add'; wait for something to change.
 	if auto && readLine(c.stateFile("refresh-failed")) == attempt {
-		say("skipped: the seed hook already failed for this commit; fix it and run 'git cow refresh'")
+		say("skipped: the base hook already failed for this commit; fix it and run 'git cow refresh'")
 		return nil
 	}
 
-	// Build the replacement beside the current seed, which stays usable throughout.
+	// Build the replacement beside the current base layer, which stays usable throughout.
 	if err := c.dropNext(); err != nil {
 		return err
 	}
@@ -261,7 +261,7 @@ func (c *cow) refresh(args []string) (err error) {
 	if err := git("worktree", "add", "-q", "-f", "-f", "--no-checkout", "--detach", c.next, new); err != nil {
 		return err
 	}
-	if err := git("worktree", "lock", "--reason", "git-cow seed", c.next); err != nil {
+	if err := git("worktree", "lock", "--reason", "git-cow base layer", c.next); err != nil {
 		return err
 	}
 	if _, err := c.cloneTree(c.next); err != nil {
@@ -275,7 +275,7 @@ func (c *cow) refresh(args []string) (err error) {
 		if err := git("-C", c.next, "clean", "-qfd"); err != nil {
 			return err
 		}
-		if err := c.runSeed(c.next); err != nil {
+		if err := c.runBase(c.next); err != nil {
 			if sig := interruption(); sig != nil {
 				return sig
 			}
@@ -283,24 +283,24 @@ func (c *cow) refresh(args []string) (err error) {
 				return err
 			}
 			if exists(c.stateFile("ready")) {
-				return fail("the seed hook failed; keeping the previous seed")
+				return fail("the base hook failed; keeping the previous base layer")
 			}
-			return fail("the seed hook failed; fix it, then run 'git cow refresh'")
+			return fail("the base hook failed; fix it, then run 'git cow refresh'")
 		}
 	} else {
-		say("seed hook skipped: none of its files changed")
+		say("base hook skipped: none of its files changed")
 	}
 
 	if err := c.lock("main"); err != nil {
 		return err
 	}
-	if err := os.Rename(c.seed, oldDir); err != nil {
+	if err := os.Rename(c.base, oldDir); err != nil {
 		return err
 	}
-	if err := os.Rename(c.next, c.seed); err != nil {
+	if err := os.Rename(c.next, c.base); err != nil {
 		return err
 	}
-	if err := c.healSeed(); err != nil {
+	if err := c.healBase(); err != nil {
 		return err
 	}
 	swapped = true
@@ -308,11 +308,11 @@ func (c *cow) refresh(args []string) (err error) {
 		return err
 	}
 	c.unlock("main")
-	if err := writeLine(c.stateFile("seed-ran"), c.cfg("cow.seed")); err != nil {
+	if err := writeLine(c.stateFile("base-ran"), c.cfg("cow.base")); err != nil {
 		return err
 	}
 	_ = os.Remove(c.stateFile("refresh-failed"))
-	if _, id := seedLink(oldDir); id != "" && id != "." {
+	if _, id := baseLink(oldDir); id != "" && id != "." {
 		if err := os.RemoveAll(filepath.Join(c.common, "worktrees", id)); err != nil {
 			return err
 		}
@@ -321,6 +321,6 @@ func (c *cow) refresh(args []string) (err error) {
 		return err
 	}
 	short, _ := gitOutput("rev-parse", "--short", new)
-	say("seed is now at %s", short)
+	say("base layer is now at %s", short)
 	return nil
 }

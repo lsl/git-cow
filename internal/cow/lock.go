@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// Two locks. 'refresh' is held while a new seed is built, which can be slow.
-// 'main' is held only while cloning the seed or swapping in a new one.
+// Two locks. 'refresh' is held while a new base layer is built, which can be slow.
+// 'main' is held only while cloning the base layer or swapping in a new one.
 // When both are needed, take 'refresh' first.
 //
 // Each is a kernel lock on a file, so it is released however its owner dies.

@@ -27,7 +27,7 @@ worktree gets `node_modules`, its own ports, containers and database.
 set -e
 
 case $1 in
-seed) # once, in the seed
+base) # once, in the base layer: node_modules is installed here
   npm ci
   docker compose build
   ;;
@@ -64,12 +64,11 @@ Turn it on:
 
 ```sh
 chmod +x scripts/cow.sh
-printf '.env\nnode_modules\n' >> .gitignore
-git add .gitignore compose.yaml scripts/cow.sh
+git add compose.yaml scripts/cow.sh
 git commit -m "Add git cow hooks"
 
 git cow enable \
-  --seed './scripts/cow.sh seed' \
+  --base './scripts/cow.sh base' \
   --setup './scripts/cow.sh setup' \
   --teardown './scripts/cow.sh teardown' \
   --rerun-on package-lock.json --rerun-on Dockerfile
@@ -78,7 +77,7 @@ git cow enable \
 Use it:
 
 ```sh
-git cow add ../worktrees/my-feature
+git cow add ../worktrees/my-feature   # clones the base layer, node_modules and all
 git cow list
 git cow rm my-feature
 ```
@@ -89,13 +88,13 @@ git cow rm my-feature
 |---|---|
 | `git cow add <branch>` | Create a worktree at `../<repo>-<branch>` |
 | `git cow add [options] <path> [<commit-ish>]` | Create a worktree at a path, as `git worktree add` does |
-| `git cow list` | Show worktrees and whether the seed is current |
+| `git cow list` | Show worktrees and whether the base layer is current |
 | `git cow rm [-f] <branch\|path>...` | Run the teardown hook, then remove. Also `remove` |
 | `git cow setup [<branch\|path>]` | Run the setup hook again (default: current worktree) |
 | `git cow teardown [<branch\|path>]` | Run the teardown hook |
-| `git cow refresh [-f]` | Update the seed now |
-| `git cow enable [options]` | Turn on for this repo and build the seed |
-| `git cow disable` | Remove the seed and settings; worktrees stay |
+| `git cow refresh [-f]` | Update the base layer now |
+| `git cow enable [options]` | Turn on for this repo and build the base layer |
+| `git cow disable` | Remove the base layer and settings; worktrees stay |
 | `git cow clone <url\|path> [<name>] [enable options]` | Clone into `~/cow/<name>/main` and enable it |
 | `git cow init [--size <n>g]` | ext4 only: create the store at `~/cow` (uses `sudo`) |
 | `git cow deinit [--yes]` | Delete the store and every repo in it |
@@ -105,11 +104,11 @@ git cow rm my-feature
 
 | Option | For | Description |
 |---|---|---|
-| `--seed <cmd>` | `enable`, `clone` | Run once in the seed |
+| `--base <cmd>` | `enable`, `clone` | Run once in the base layer |
 | `--setup <cmd>` | `enable`, `clone` | Run in each new worktree |
 | `--teardown <cmd>` | `enable`, `clone` | Run before a worktree is removed |
-| `--rerun-on <path>` | `enable`, `clone` | Rerun the seed hook only when this file changes. Repeatable |
-| `--base <ref>` | `enable`, `clone` | What the seed tracks (default: the default branch) |
+| `--rerun-on <path>` | `enable`, `clone` | Rerun the base hook only when this file changes. Repeatable |
+| `--from <ref>` | `enable`, `clone` | What the base layer tracks (default: the default branch) |
 | `--exclude <path>` | `enable`, `clone` | Leave out of new worktrees, such as `.venv`. Repeatable |
 | `--allow-copy` | `enable`, `clone` | Make full copies if the disk can't share space |
 | `-b <branch>`, `-B <branch>` | `add` | Create, or reset, a branch |
@@ -118,7 +117,7 @@ git cow rm my-feature
 | `--track`, `--no-track` | `add` | Upstream tracking for a new branch |
 | `--guess-remote`, `--no-guess-remote` | `add` | As `git worktree add` |
 | `-f`, `--force` | `rm` | Remove despite uncommitted changes or a failed teardown |
-| `-f`, `--force` | `refresh` | Rerun the seed hook even if nothing changed |
+| `-f`, `--force` | `refresh` | Rerun the base hook even if nothing changed |
 | `--size <n>g` | `init` | Largest size of the store (default: the free space) |
 | `--yes` | `deinit` | Don't ask for confirmation |
 
@@ -127,9 +126,9 @@ git cow rm my-feature
 - `--setup` and `--teardown` get `GIT_COW_SLOT` (a number unique among the repo's
   worktrees), `GIT_COW_BRANCH`, `GIT_COW_PATH` and `GIT_COW_MAIN` (the main
   checkout).
-- Settings are in the repo's git config: `cow.seed`, `cow.setup`,
-  `cow.teardown`, `cow.base`, `cow.rerunOn`, `cow.exclude`, `cow.allowCopy` and
+- Settings are in the repo's git config: `cow.base`, `cow.setup`,
+  `cow.teardown`, `cow.from`, `cow.rerunOn`, `cow.exclude`, `cow.allowCopy` and
   `cow.autoRefresh`.
-- On ext4, use `git cow clone . --seed 'npm ci'` instead of `enable`.
+- On ext4, use `git cow clone . --base 'npm ci'` instead of `enable`.
   Uncommitted changes stay in the original.
-- The seed updates in the background after each `add`.
+- The base layer updates in the background after each `add`.

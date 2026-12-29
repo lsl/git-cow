@@ -28,7 +28,7 @@ if git cow doctor; then echo "# testing real clones"; else
   fails "add refuses without copy-on-write" git cow add ../x
 fi
 git cow enable $flag --exclude deps/skip \
-  --seed 'mkdir -p deps/skip && echo dep > deps/d && echo x > deps/skip/x && echo dirty >> a'
+  --base 'mkdir -p deps/skip && echo dep > deps/d && echo x > deps/skip/x && echo dirty >> a'
 
 git config cow.autoRefresh false   # tested on its own below
 git cow add -b new ../new
@@ -45,7 +45,7 @@ is "changed file is right" "$(cat ../feat/a)" changed
 is "deleted file is gone" "$(test -e ../feat/b && echo yes || echo no)" no
 
 echo edit > ../new/b
-is "edits stay out of the seed" "$(cat .git/cow/seed/b)" two
+is "edits stay out of the seed" "$(cat .git/cow/base/b)" two
 fails "rm refuses a dirty tree" git cow rm ../new
 fails "branch already in use" git cow add ../dup feat
 is "a failed add leaves nothing" "$(test -e ../dup && echo yes || echo no)" no
@@ -54,9 +54,9 @@ is "a failed add leaves nothing" "$(test -e ../dup && echo yes || echo no)" no
 is "add works from a linked worktree" "$(cat ../from-worktree/a)" changed
 
 echo three > c; git add c; git commit -qm 3
-is "list sees a stale seed" "$(git cow list | head -1)" "seed: 1 commits behind main; run 'git cow refresh'"
+is "list sees a stale seed" "$(git cow list | head -1)" "base layer: 1 commits behind main; run 'git cow refresh'"
 git cow refresh
-is "refresh updates the seed" "$(cat .git/cow/seed/c)" three
+is "refresh updates the seed" "$(cat .git/cow/base/c)" three
 is "list counts clones" "$(git cow list | grep -c '^cow ')" 3
 
 printf '#!/bin/sh\necho "$3" > hook-ran\n' > .git/hooks/post-checkout; chmod +x .git/hooks/post-checkout
@@ -64,16 +64,16 @@ git cow add --detach ../hooked
 is "post-checkout hook runs" "$(cat ../hooked/hook-ran)" 1
 rm .git/hooks/post-checkout
 
-fails "rm refuses the seed" git cow rm .git/cow/seed
+fails "rm refuses the seed" git cow rm .git/cow/base
 git cow rm ../feat
 is "rm removes a tree" "$(test -e ../feat && echo yes || echo no)" no
-git config cow.seed false
+git config cow.base false
 fails "failed setup is reported" git cow refresh --force
 git cow add -b still ../still
 is "a failed refresh keeps the old seed" "$(cat ../still/deps/d)" dep
 rm .git/cow/ready   # as if the first setup had failed
 fails "a broken seed is not cloned" git cow add -b bad ../bad
-git config cow.seed 'mkdir -p deps && echo dep > deps/d'
+git config cow.base 'mkdir -p deps && echo dep > deps/d'
 git cow add healed
 is "add repairs an unfinished seed" "$(cat ../repo-healed/deps/d)" dep
 is "branch name picks the folder" "$(git -C ../repo-healed branch --show-current)" healed
@@ -86,14 +86,14 @@ git cow refresh --force
 ok "recovers after a killed process"
 
 # git-cow itself, not 'git cow': kill -9 on git would leave its child running.
-git config cow.seed 'sleep 5'
+git config cow.base 'sleep 5'
 git-cow refresh --force >/dev/null 2>&1 & p=$!
 sleep 1; kill -9 $p; wait $p 2>/dev/null || true
-git config cow.seed 'mkdir -p deps && echo dep > deps/d'
+git config cow.base 'mkdir -p deps && echo dep > deps/d'
 git cow refresh --force
 ok "recovers after a refresh is killed outright"
 
-chmod -R u+w .git/cow/seed; rm -rf .git/cow/seed
+chmod -R u+w .git/cow/base; rm -rf .git/cow/base
 git cow add reseeded
 is "rebuilds a deleted seed" "$(git -C ../repo-reseeded status --porcelain)" ""
 
@@ -115,34 +115,34 @@ mv ../copied ../moved
 is "a moved repo keeps working" "$(git -C ../moved-after-move status --porcelain)" ""
 
 # --- when setup reruns
-git config cow.seed 'mkdir -p deps && echo run >> deps/runs'
+git config cow.base 'mkdir -p deps && echo run >> deps/runs'
 git config cow.rerunOn a
-runs() { wc -l < .git/cow/seed/deps/runs | tr -d ' '; }
+runs() { wc -l < .git/cow/base/deps/runs | tr -d ' '; }
 git cow refresh; is "a new setup command runs" "$(runs)" 1
 git cow refresh; is "nothing changed, no rerun" "$(runs)" 1
 echo four > c; git commit -qam 4; git cow refresh
-is "other files don't rerun setup" "$(runs) $(cat .git/cow/seed/c)" "1 four"
+is "other files don't rerun setup" "$(runs) $(cat .git/cow/base/c)" "1 four"
 echo five > a; git commit -qam 5; git cow refresh
-is "a watched file reruns setup" "$(runs) $(cat .git/cow/seed/a)" "2 five"
+is "a watched file reruns setup" "$(runs) $(cat .git/cow/base/a)" "2 five"
 is "refreshes leave no strays" "$(git worktree list | grep -c '/cow/') $(ls -d .git/cow/next .git/cow/old 2>/dev/null)" "1 "
 
 # --- background refresh
 settle() { for _ in $(seq 100); do sleep 0.2; [ -e .git/cow/refresh.lock ] || break; done; }
 git config --unset cow.autoRefresh
-git config cow.seed 'sleep 4; echo slow > deps/slow'
+git config cow.base 'sleep 4; echo slow > deps/slow'
 echo six > a; git commit -qam 6
 start=$(date +%s); hint=$(git cow add quick1 2>&1); git cow add quick2; took=$(( $(date +%s) - start ))
 is "add doesn't wait for setup" "$([ $took -lt 4 ] && echo yes || echo "$took s")" yes
-is "add says when watched files differ" "$(echo "$hint" | grep -c "a differs from the seed")" 1
+is "add says when watched files differ" "$(echo "$hint" | grep -c "a differs from the base layer")" 1
 is "stale seed still gives the right commit" "$(git -C ../repo-quick2 status --porcelain; cat ../repo-quick2/a)" six
-settle; is "seed updated in the background" "$(cat .git/cow/seed/a .git/cow/seed/deps/slow | xargs)" "six slow"
-git config cow.seed 'echo tried >> ../tries; false'
+settle; is "seed updated in the background" "$(cat .git/cow/base/a .git/cow/base/deps/slow | xargs)" "six slow"
+git config cow.base 'echo tried >> ../tries; false'
 git cow add quick3; settle; git cow add quick4; settle
 is "a failing setup isn't retried each time" "$(wc -l < .git/cow/tries | tr -d ' ')" 1
 is "list reports the failure" "$(git cow list | grep -c 'last refresh failed')" 1
 is "add still works meanwhile" "$(cat ../repo-quick4/deps/slow)" slow
 git config cow.autoRefresh false
-git config cow.seed 'mkdir -p deps && echo dep > deps/d'; git cow refresh
+git config cow.base 'mkdir -p deps && echo dep > deps/d'; git cow refresh
 is "fixing setup clears the failure" "$(git cow list | grep -c 'last refresh failed' || true)" 0
 
 # --- per-worktree hooks
@@ -151,7 +151,7 @@ git config cow.teardown 'test "$PWD" = "$GIT_COW_PATH" && cat deps/slot >> "$GIT
 git cow add h1 & p1=$!; git cow add h/2 & p2=$!; wait $p1; wait $p2
 is "setup hook sees its branch" "$(cut -d' ' -f2 ../repo-h-2/deps/slot)" h/2
 is "slots are unique" "$(cat .git/worktrees/*/cow-slot | sort | uniq -d)" ""
-is "setup hook skips the seed" "$(test -e .git/cow/seed/deps/slot && echo yes || echo no)" no
+is "setup hook skips the seed" "$(test -e .git/cow/base/deps/slot && echo yes || echo no)" no
 slot=$(cat ../repo-h1/deps/slot)
 echo x > ../repo-h1/c
 fails "rm refuses uncommitted changes" git cow rm h1
@@ -182,7 +182,7 @@ git clone -q --bare . ../bare.git
 is "bare repos work" "$(cat ../bare-from-bare/a)" six
 for _ in $(seq 50); do sleep 0.2; [ -e ../bare.git/cow/refresh.lock ] || break; done
 
-GIT_COW_HOME=$tmp/home git cow clone . project $flag --seed 'mkdir -p deps && echo dep > deps/d'
+GIT_COW_HOME=$tmp/home git cow clone . project $flag --base 'mkdir -p deps && echo dep > deps/d'
 is "clone keeps local branches" "$(git -C ../home/project/main show feat:a)" changed
 (cd ../home/project/main && git config cow.autoRefresh false && git cow add feature/x)
 is "cloned repos group worktrees" "$(cat ../home/project/feature-x/deps/d)" dep
@@ -194,7 +194,7 @@ git config --unset-all cow.exclude
 
 if [ -z "$flag" ]; then
   used() { sync; df -Pk . | awk 'NR==2 { print $3 }'; }
-  dd if=/dev/urandom of=.git/cow/seed/deps/big bs=1048576 count=200 2>/dev/null
+  dd if=/dev/urandom of=.git/cow/base/deps/big bs=1048576 count=200 2>/dev/null
   before=$(used); git cow add -b big ../big; after=$(used)
   echo "# cloning a 200 MB file used $((after - before)) KB"
   is "clone shares disk space" "$([ $((after - before)) -lt 100000 ] && echo yes || echo no)" yes

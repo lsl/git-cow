@@ -15,7 +15,7 @@ is() { [ "$2" = "$3" ] || { echo "FAIL: $1: expected [$3], got [$2]"; exit 1; };
 git init -q -b main "$tmp/app"; cd "$tmp/app"
 echo deps > .gitignore; echo hello > a; git add .; git commit -qm 1
 git cow init --size 2g
-git cow clone . --seed 'mkdir -p deps && echo dep > deps/d' ${COW_FLAGS:-}
+git cow clone . --base 'mkdir -p deps && echo dep > deps/d' ${COW_FLAGS:-}
 cd "$GIT_COW_HOME/app/main"
 git cow add feature/one
 is "worktree has dependencies" "$(cat ../feature-one/deps/d)" dep
@@ -27,7 +27,7 @@ sudo umount "$GIT_COW_HOME"   # as after a reboot without the fstab entry
 git cow init
 is "contents survive a remount" "$(cat "$GIT_COW_HOME/app/feature-one/a")" hello
 is "fstab is not duplicated" "$(grep -c btrfs "$GIT_COW_FSTAB")" 1
-git config --file "$GIT_COW_HOME/app/main/.git/config" cow.seed 'sleep 3'
+git config --file "$GIT_COW_HOME/app/main/.git/config" cow.base 'sleep 3'
 (cd "$GIT_COW_HOME/app/main" && git cow add busy)   # starts a background refresh
 sleep 1
 git cow deinit --yes
