@@ -66,6 +66,9 @@ func interruption() error {
 // Main runs git-cow with the process arguments and exits on failure.
 func Main(v string) {
 	version = v
+	if version == "" {
+		version = buildVersion()
+	}
 	signal.Notify(interrupted, os.Interrupt, syscall.SIGTERM)
 	err := run(os.Args[1:])
 	if sig := interruption(); sig != nil {

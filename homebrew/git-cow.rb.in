@@ -2,6 +2,7 @@ class GitCow < Formula
   desc "Copy-on-write git worktrees that start with your dependencies installed"
   homepage "@HOMEPAGE@"
   url "@URL@"
+  version "@VERSION@"
   sha256 "@SHA256@"
   license "MIT"
   head "@HOMEPAGE@.git", branch: "main"
@@ -13,11 +14,12 @@ class GitCow < Formula
   end
 
   def install
-    system "go", "build", *std_go_args(ldflags: "-s -w -X main.version=#{version}")
+    system "go", "build", *std_go_args(output: bin/"git-cow", ldflags: "-s -w -X main.version=#{version}")
     man1.install "git-cow.1"
   end
 
   test do
+    ENV.prepend_path "PATH", bin
     assert_match version.to_s, shell_output("git cow version")
     system "git", "init", "-q", "repo"
     cd "repo" do

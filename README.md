@@ -10,7 +10,7 @@ brew install lsl/tap/git-cow
 ```
 
 ```sh
-go install github.com/lsl/git-cow@latest
+go install github.com/lsl/git-cow@main
 ```
 
 Needs git 2.36 or newer.

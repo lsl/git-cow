@@ -1,13 +1,17 @@
 # Releasing git-cow.
 #
-#   make release       releases GitHub's main, then install-tests its formula
+#   make release       builds GitHub's main and install-tests its formula
 #   make push-formula  publishes the formula that passed to the Homebrew tap
+#
+# Nothing is typed, bumped or tagged. A release is a commit on main, and its
+# version is that commit's UTC time and hash, 20261229.093338-c64aea8, which
+# 'git cow version' prints however it was installed (internal/cow/version.go).
 #
 # A release is never built in a working checkout, where uncommitted, untracked
 # or ignored files would ship in it unseen. `make release` clones main into
 # release/src and runs the build there. Everything a release keeps is in
 # release/, which git ignores.
-.PHONY: release release-build push-formula release-tree-check
+.PHONY: release release-build release-tree-check formula install-test push-formula
 
 SOURCE ?= git@github.com:lsl/git-cow
 TAP ?= git@github.com:lsl/homebrew-tap
@@ -19,6 +23,9 @@ TAPDIR = $(RELEASE)/tap
 # push-formula can't publish one that never installed.
 FORMULA = $(RELEASE)/git-cow.rb
 TEST_TAP := git-cow-release/test
+
+COMMIT = $(shell git rev-parse HEAD)
+VERSION = $(shell TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M%S)-$(shell git rev-parse HEAD | cut -c1-7)
 
 # Go looks for go.work in parent folders, and release/src's parent is the
 # checkout: an uncommitted one there would reach into the release.
@@ -42,7 +49,6 @@ endef
 # Refuses unless main here is main on GitHub, so the release is what this
 # checkout says it is and that commit is already pushed.
 release:
-	@! brew list --formula git-cow >/dev/null 2>&1 || { echo "release: git-cow is installed, which the install test would collide with; brew uninstall git-cow, then run make release again"; exit 1; }
 	@local=$$(git rev-parse --verify -q refs/heads/main) || { echo "release: this checkout has no main branch"; exit 1; }; \
 	remote=$$(git ls-remote $(SOURCE) refs/heads/main | cut -f1); \
 	test -n "$$remote" || { echo "release: $(SOURCE) has no main branch, or can't be reached"; exit 1; }; \
@@ -61,61 +67,55 @@ release-tree-check:
 	@test "$$(git rev-parse --show-toplevel)" = "$$(cd "$(SRC)" 2>/dev/null && pwd -P)" || { echo "a release builds only in $(SRC), the clone make release makes; run make release"; exit 1; }
 	@test -z "$$(git status --porcelain --ignored --untracked-files=all)" || { echo "$(SRC) holds files that aren't the commit's; run make release, which clones it afresh:"; git status --porcelain --ignored --untracked-files=all; exit 1; }
 
-# Runs in release/src, called by release. Everything that can refuse does so
-# before the tag is pushed. A tag already on this commit is left as it is, so a
-# release stopped after tagging can be run again.
+# Runs in release/src, called by release. Publishes nothing.
 release-build: release-tree-check
 	go build -o git-cow .
-	@v=$$(./git-cow version); v=$${v#git-cow }; \
-	tagged=$$(git ls-remote origin "refs/tags/v$$v" | cut -f1); \
-	test -z "$$tagged" || test "$$tagged" = "$$(git rev-parse HEAD)" || { echo "release: v$$v is already released; raise the version in main.go, commit, push, then run make release again"; exit 1; }
+	@test "$$(./git-cow version)" = "git-cow $(VERSION)" || { echo "release: the build calls itself $$(./git-cow version), not git-cow $(VERSION)"; exit 1; }
 	./test.sh
-	@# The tarball needs a public repo.
-	@curl -fsS -o /dev/null $(HOMEPAGE) || { echo "release: $(HOMEPAGE) isn't public, so Homebrew couldn't download the release"; exit 1; }
-	@git ls-remote $(TAP) >/dev/null || { echo "release: can't reach the tap, $(TAP)"; exit 1; }
-	@set -e; v=$$(./git-cow version); v=$${v#git-cow }; \
-	tagged=$$(git ls-remote origin "refs/tags/v$$v" | cut -f1); \
-	if [ -z "$$tagged" ]; then git tag "v$$v"; git push -q origin "v$$v"; fi; \
-	url=$(HOMEPAGE)/archive/refs/tags/v$$v.tar.gz; \
-	curl -fsSL --retry 5 --retry-all-errors "$$url" -o "$(RELEASE)/source.tar.gz"; \
+	$(MAKE) formula
+	$(MAKE) install-test
+	@mv "$(FORMULA).untested" "$(FORMULA)"
+	@echo "$(VERSION) is built and install-tested. Publish it with: make push-formula"
+
+# Writes the formula for this commit, from GitHub's tarball of it.
+formula:
+	@set -e; url=$(HOMEPAGE)/archive/$(COMMIT).tar.gz; \
+	curl -fsSL --retry 5 --retry-all-errors "$$url" -o "$(RELEASE)/source.tar.gz" || { echo "release: can't download $$url; is the repo public?"; exit 1; }; \
 	sha=$$(shasum -a 256 "$(RELEASE)/source.tar.gz" | cut -d' ' -f1); \
-	sed -e "s|@HOMEPAGE@|$(HOMEPAGE)|g" -e "s|@URL@|$$url|" -e "s|@SHA256@|$$sha|" \
+	sed -e "s|@HOMEPAGE@|$(HOMEPAGE)|g" -e "s|@URL@|$$url|" -e "s|@VERSION@|$(VERSION)|" -e "s|@SHA256@|$$sha|" \
 		homebrew/git-cow.rb.in > "$(FORMULA).untested"
-	@# The install test: the real formula, from a local tap that is removed
-	@# again, with what it installed, however the test ends.
-	@set -e; export HOMEBREW_NO_AUTO_UPDATE=1; \
-	! brew tap | grep -qx $(TEST_TAP) || brew untap $(TEST_TAP); \
-	trap 'brew uninstall $(TEST_TAP)/git-cow >/dev/null 2>&1 || true; brew untap $(TEST_TAP)' EXIT; \
+
+# Installs and tests the formula from a local tap, under a name of its own and
+# keg-only, so a git-cow already installed is neither in the way nor touched.
+# The tap and what it installed are removed however the test ends.
+install-test:
+	@set -e; export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_AUTOREMOVE=1; \
+	! brew tap | grep -qx $(TEST_TAP) || brew untap --force $(TEST_TAP); \
+	trap 'brew uninstall $(TEST_TAP)/git-cow-release-test >/dev/null 2>&1 || true; brew untap $(TEST_TAP)' EXIT; \
 	brew tap-new --no-git $(TEST_TAP) >/dev/null; \
 	tap=$$(brew --repository $(TEST_TAP)); \
-	cp "$(FORMULA).untested" "$$tap/Formula/git-cow.rb"; \
-	brew install --build-from-source $(TEST_TAP)/git-cow; \
-	brew test $(TEST_TAP)/git-cow
-	@mv "$(FORMULA).untested" "$(FORMULA)"
-	@echo "Tagged and install-tested. Publish the formula with: make push-formula"
+	awk '{ sub(/^class GitCow </, "class GitCowReleaseTest <"); print } /^  license / { print "  keg_only \"it only tests a release\"" }' \
+		"$(FORMULA).untested" > "$$tap/Formula/git-cow-release-test.rb"; \
+	brew install --build-from-source $(TEST_TAP)/git-cow-release-test; \
+	brew test $(TEST_TAP)/git-cow-release-test
 
-# Publishes the formula `make release` install-tested: nothing else does. It
-# never lists an older version over a newer one.
+# Publishes the formula `make release` install-tested: nothing else does. The
+# commit it installs must come after the one the tap lists, or be it, so a stale
+# release/ can't put an older one over a newer one. That is checked in this
+# checkout, which has the history.
 push-formula:
 	@test -f "$(FORMULA)" || { echo "push-formula: no install-tested formula in $(RELEASE); run make release"; exit 1; }
 	@test ! -L "$(RELEASE)" || { echo "push-formula: $(RELEASE) is a symlink"; exit 1; }
 	@$(call remove-clone,$(TAPDIR),$(TAP))
 	git clone -q $(TAP) "$(TAPDIR)"
 	@set -e; \
-	git -C "$(TAPDIR)" rev-parse -q --verify HEAD >/dev/null || git -C "$(TAPDIR)" symbolic-ref HEAD refs/heads/main; \
-	version() { sed -n 's|^  url ".*/tags/v\(.*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
-	new=$$(version "$(FORMULA)"); listed=; \
-	if [ -f "$(TAPDIR)/Formula/git-cow.rb" ]; then listed=$$(version "$(TAPDIR)/Formula/git-cow.rb"); fi; \
-	if [ "$$(printf '%s\n%s\n' "$$listed" "$$new" | sort -V | tail -1)" != "$$new" ]; then \
-		echo "push-formula: the tap lists $$listed, which is newer than $$new"; exit 1; \
-	fi; \
-	mkdir -p "$(TAPDIR)/Formula"; \
+	source() { sed -n 's|^  url ".*/archive/\(.*\)\.tar\.gz"$$|\1|p' "$$1"; }; \
+	listed=$$(source "$(TAPDIR)/Formula/git-cow.rb"); new=$$(source "$(FORMULA)"); \
+	git rev-parse --verify -q "$$listed^{commit}" >/dev/null || { echo "push-formula: the tap lists $$listed, which isn't in this checkout; fetch it, then run push-formula again"; exit 1; }; \
+	git merge-base --is-ancestor "$$listed" "$$new" || { echo "push-formula: the tap lists $$listed, which $$new doesn't come after"; exit 1; }; \
+	version=$$(sed -n 's|^  version "\(.*\)"$$|\1|p' "$(FORMULA)"); \
 	cp "$(FORMULA)" "$(TAPDIR)/Formula/git-cow.rb"; \
 	git -C "$(TAPDIR)" add Formula/git-cow.rb; \
-	git -C "$(TAPDIR)" diff --cached --quiet || git -C "$(TAPDIR)" commit -qm "git-cow v$$new"; \
+	git -C "$(TAPDIR)" diff --cached --quiet || git -C "$(TAPDIR)" commit -qm "git-cow $$version"; \
 	git -C "$(TAPDIR)" push -q -u origin HEAD
 	@echo "Published. Install with: brew install lsl/tap/git-cow"
-	@echo
-	@echo "Before the next release:"
-	@echo "  1. raise the version in main.go, commit and push"
-	@echo "  2. brew uninstall git-cow, if you installed it (the install test would collide with it)"

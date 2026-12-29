@@ -3,7 +3,8 @@ package main
 
 import "github.com/lsl/git-cow/internal/cow"
 
-// version is overwritten by the Homebrew formula at build time.
-var version = "0.1.1"
+// version is set by the Homebrew formula, which builds from a tarball with no git
+// history to read it from. Every other build works it out.
+var version string
 
 func main() { cow.Main(version) }
