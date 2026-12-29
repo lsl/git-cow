@@ -20,30 +20,19 @@ Needs git 2.36 or newer.
 For an app with a `package-lock.json`, a `Dockerfile` and a `.env`. Every
 worktree gets `node_modules`, its own ports, containers and database.
 
-`scripts/cow.sh`:
+`scripts/setup.sh`:
 
 ```sh
 #!/bin/sh
 set -e
 
-case $1 in
-base) # once, in the base layer: node_modules is installed here
-  npm ci
-  docker compose build
-  ;;
-setup) # in each new worktree
-  cp "$GIT_COW_MAIN/.env" .env
-  cat >> .env <<EOF
+cp "$GIT_COW_MAIN/.env" .env
+cat >> .env <<EOF
 
 WEB_PORT=$((3000 + GIT_COW_SLOT))
 DB_PORT=$((5400 + GIT_COW_SLOT))
 EOF
-  docker compose up -d --wait
-  ;;
-teardown) # before a worktree is removed
-  docker compose down -v
-  ;;
-esac
+docker compose up -d --wait
 ```
 
 `compose.yaml`:
@@ -60,17 +49,18 @@ services:
       POSTGRES_PASSWORD: dev
 ```
 
-Turn it on:
+Enable it:
 
 ```sh
-chmod +x scripts/cow.sh
-git add compose.yaml scripts/cow.sh
+chmod +x scripts/setup.sh
+git add compose.yaml scripts/setup.sh
 git commit -m "Add git cow hooks"
 
+# npm ci runs in the base layer, so node_modules is installed there
 git cow enable \
-  --base './scripts/cow.sh base' \
-  --setup './scripts/cow.sh setup' \
-  --teardown './scripts/cow.sh teardown' \
+  --base 'npm ci && docker compose build' \
+  --setup './scripts/setup.sh' \
+  --teardown 'docker compose down -v' \
   --rebuild-on package-lock.json --rebuild-on Dockerfile
 ```
 
@@ -108,7 +98,7 @@ Use `git cow`, not `git worktree`.
 | `git cow setup [<branch\|path>]` | Run the setup hook again (default: current worktree) |
 | `git cow teardown [<branch\|path>]` | Run the teardown hook |
 | `git cow refresh [-f]` | Update the base layer now |
-| `git cow enable [options]` | Turn on for this repo and build the base layer |
+| `git cow enable [options]` | Enable for this repo and build the base layer |
 | `git cow disable` | Remove the base layer and settings; worktrees stay |
 | `git cow clone <url\|path> [<name>] [enable options]` | Clone into `~/cow/<name>/main` and enable it |
 | `git cow init [--size <n>g]` | ext4 only: create the store at `~/cow` (uses `sudo`) |

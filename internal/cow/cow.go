@@ -30,7 +30,7 @@ const usage = `usage: git cow <command>
                       Run that hook by hand (default: the current worktree)
   refresh [--force]   Update the base layer now ('add' does it in the background)
 
-  enable [options]    Turn on for this repo and build the base layer worktree
+  enable [options]    Enable for this repo and build the base layer worktree
       --base <cmd>        hook: run once in the base layer (install, build); every
                           worktree starts with the result
       --rebuild-on <path> rebuild the base layer only if this file changed
