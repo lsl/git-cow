@@ -4,6 +4,9 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 export PATH="$here:$PATH"
+# Your own git config stays out: a global core.hooksPath would replace the
+# throwaway repos' hooks.
+export GIT_CONFIG_GLOBAL=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/git cow.XXXXXX")   # the space is deliberate
